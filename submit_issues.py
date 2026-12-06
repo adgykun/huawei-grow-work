@@ -29,6 +29,7 @@ CLI = os.path.join(BROWSER_SKILL_DIR, "scripts", "playwright-cli")
 
 
 def cli(*args, timeout=180):
+    """调用 playwright-cli wrapper，返回 (returncode, stdout, stderr)；超时统一返回 124。"""
     try:
         p = subprocess.run([CLI, *args], cwd=BROWSER_SKILL_DIR,
                            capture_output=True, text=True, timeout=timeout)
@@ -52,6 +53,11 @@ def parse_result(out):
 
 
 def create_issue(repo, title, body):
+    """在 GitCode 仓库的网页表单里新建 Issue，返回 Issue URL 或 'failed:<原因>'。
+    
+        失败原因来自页面内的判定（no-title-input / no-editor / no-submit-btn / submit-disabled），
+        便于从日志直接看出卡在表单的哪一步。
+        """
     url = f"https://gitcode.com/{repo.strip('/')}/issues/create"
     cli("goto", url, timeout=120)
     time.sleep(6)
@@ -71,6 +77,7 @@ def create_issue(repo, title, body):
   await page.waitForTimeout(8000);
   return page.url();
 }}"""
+    # run-code 回显里含 JS 源码，必须只取 Result 段，否则会把 no-title-input 之类字面量当结果
     rc, out, err = cli("run-code", js, timeout=240)
     res = parse_result(out)
     if isinstance(res, str) and res.startswith("http"):
@@ -81,6 +88,10 @@ def create_issue(repo, title, body):
 
 
 def main():
+    """命令行入口：给了 --repo/--title/--body 就提交单条，否则提交 state/issues.json 全部条目。
+    
+        成功的条目会追加到 state/submitted_issues.json，供 grow_daily.py 去重使用。
+        """
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--repo")

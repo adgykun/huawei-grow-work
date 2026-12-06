@@ -84,6 +84,7 @@ ISSUE_FILE = os.path.join(STATE_DIR, "issues.json")
 
 
 def log(msg):
+    """输出一行带时间戳的日志：同时打到 stdout（便于调度器收集）与当天日志文件 logs/YYYY-MM-DD.log。"""
     ts = datetime.now().strftime("%H:%M:%S")
     line = f"[{ts}] {msg}"
     print(line, flush=True)
@@ -93,6 +94,7 @@ def log(msg):
 
 
 def today():
+    """返回当天日期字符串 YYYY-MM-DD（本地时区），用作日志文件名。"""
     return datetime.now().strftime("%Y-%m-%d")
 
 
@@ -865,10 +867,11 @@ def do_codearts_signin(cred=None):
 
 
 def by_title(status, keyword):
-    for t in status.get("tasks", []):
-        if keyword in t["title"]:
-            return t
-    return None
+    """按标题关键字查找任务卡片，返回任务字典；找不到返回 None。
+
+    任务标题在不同日/周可能略有调整，所以用子串匹配而不是全等匹配。
+    （原实现 `return None` 之后还残留了一段同样的循环，属不可达死代码，已删除。）
+    """
     for t in status.get("tasks", []):
         if keyword in t["title"]:
             return t
@@ -876,11 +879,21 @@ def by_title(status, keyword):
 
 
 def is_done(status, keyword):
+    """判断某任务是否已完成（done >= total）。
+    
+        以任务状态而非动作结果为准：动作做了不等于计分（Star 结算有数分钟延迟，
+        DevSpace 更是只认“从任务入口进入”这一动作）。
+        """
     t = by_title(status, keyword)
     return bool(t and t["done"] and t["total"] and t["done"] >= t["total"])
 
 
 def click_by_text(text, exact=True, tag_hint=None):
+    """按可见文本点击页面元素（走 JS click），返回 'clicked' / 'no-target'。
+    
+        注意：devui 这类自绘组件不响应 JS click，必须用真实鼠标点击
+        （见 do_codearts_signin 与 do_gitcode_login 中的 page.mouse.click）。
+        """
     js = (
         "() => { const cand=[...document.querySelectorAll('%s')]"
         ".filter(e=>e.offsetParent!==null && e.innerText.trim()===%s);"
@@ -890,6 +903,10 @@ def click_by_text(text, exact=True, tag_hint=None):
 
 
 def do_signin():
+    """完成成长中心「每日签到」：点标题恰为「签到」的按钮。
+    
+        返回 'clicked' / 'no-btn'；是否真计分由任务状态回读确认，不以此返回值判定。
+        """
     log("签到：检查状态")
     res = cli_eval(
         "() => { const b=[...document.querySelectorAll('button')]"
@@ -901,6 +918,10 @@ def do_signin():
 
 
 def do_browse_harmony():
+    """「每日浏览一个鸿蒙案例」：取案例列表里第一个案例详情页，停留 DWELL_SECONDS 秒。
+    
+        平台要求停留超过 30 秒才计分，故默认 35 秒；取不到案例链接时返回 False（跳过不报错）。
+        """
     log("鸿蒙案例浏览：打开案例列表")
     cli("goto", HARMONY_CASES, timeout=120)
     time.sleep(3)
@@ -920,6 +941,11 @@ def do_browse_harmony():
 
 
 def do_ainative():
+    """「体验 AI 云原生实践案例」：进实践广场 → 打开一个案例 → 点「开始实践」。
+    
+        返回 True/False 表示是否成功点到；页面异步加载，点击前内部有轮询等待。
+        未登录时页面会出现「登录后参与」，此时返回 False 交由调用方处理。
+        """
     log("AI 云原生实践：打开实践广场")
     cli("goto", AINATIVE_PRACTICES, timeout=120)
     time.sleep(3)
@@ -1190,6 +1216,7 @@ def do_gitcode_login(cred):
 
 
 def gitcode_logged_in():
+    """判断 GitCode（AtomGit）是否已登录：首页没有可见的「Login」按钮即视为已登录。"""
     cli("goto", GITCODE, timeout=120)
     time.sleep(5)
     res = cli_eval(
@@ -1349,6 +1376,7 @@ def load_submitted():
 
 
 def save_submitted(items):
+    """把已提交的 Issue 记录写盘（repo + title 用于去重）。写失败只记日志，不影响主流程。"""
     try:
         with open(SUBMITTED_FILE, "w", encoding="utf-8") as f:
             json.dump(items, f, ensure_ascii=False, indent=2)
@@ -1360,6 +1388,11 @@ STARRED_FILE = os.path.join(STATE_DIR, "starred.json")
 
 
 def load_starred():
+    """读取已 Star 仓库记录，返回 {"harmony": [...], "agent": [...]}。
+    
+        用于挑选「下一个还没 Star 的仓」——同一天 Star 已 Star 过的仓不会计分。
+        文件缺失或损坏时返回空池，宁可多挑也不报错中断。
+        """
     try:
         with open(STARRED_FILE, encoding="utf-8") as f:
             data = json.load(f)
@@ -1369,6 +1402,7 @@ def load_starred():
 
 
 def save_starred(data):
+    """写回已 Star 仓库记录，保证跨天不重复 Star 同一个仓。"""
     os.makedirs(STATE_DIR, exist_ok=True)
     with open(STARRED_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
@@ -1442,6 +1476,7 @@ async page => {
     return f"failed:{out[:60]}"
 
 def save_state(status, actions, before_points):
+    """把本次运行结果追加进 state/state.json（保留最近 60 条），返回文件路径。"""
     os.makedirs(STATE_DIR, exist_ok=True)
     path = os.path.join(STATE_DIR, "state.json")
     hist = []
@@ -1468,6 +1503,7 @@ def save_state(status, actions, before_points):
 
 
 def _last_run_path():
+    """当日运行锁文件路径（state/last-run.json），用于挡住「同一轮被重启后又从头跑」。"""
     return os.path.join(STATE_DIR, "last-run.json")
 
 
@@ -1531,6 +1567,15 @@ def mark_run_done(status):
 
 
 def main():
+    """一次完整执行的编排入口。
+    
+        流程：防重锁 → 连接浏览器 → 注入信任设备 cookie → SSO 续期探测 → 码道签到
+             → 读任务状态（必要时自动登录）→ 生成动作清单 → 逐项执行 → 回读结果
+             → 失败补救（最多 GROW_RETRY_ROUNDS 轮）→ 主动促结算 → 等结算
+             → 落盘 → 推送决策（全部完成则静默）。
+    
+        退出码：0 正常结束 / 2 需要人工登录（NEED_LOGIN）/ 3 环境或读取异常。
+        """
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--allow-devspace", action="store_true")
@@ -1599,6 +1644,7 @@ def main():
             return ""
         return "（码道签到：" + str(codearts_result.get("result")) + "）"
 
+    # ④ 读取任务与积分；未登录则用明文凭据自动登录。已登录时 do_login 返回 already，不会重复登录
     status = read_status()
     if status.get("error"):
         log(f"读取成长中心失败：{status['error']}")
@@ -1633,6 +1679,7 @@ def main():
     pending = [t for t in status["tasks"] if not (t["done"] and t["total"] and t["done"] >= t["total"])]
     log("未完成任务：" + ("、".join(t["title"] for t in pending) if pending else "无"))
 
+    # ⑤ 按任务状态生成动作清单：已完成的不再做；Star / DevSpace 受命令行开关控制
     plan = []
     if not is_done(status, "每日签到"):
         plan.append("签到")
@@ -1657,6 +1704,7 @@ def main():
         plan.append("码道签到（" + str(codearts_result.get("result")) + "）")
     log("本次计划动作：" + ("、".join(plan) if plan else "无（今日动作型任务已完成）"))
 
+    # ⑥ 逐项执行。Star 与 Issue 共用 GitCode 登录态，登录失败则整段跳过而不是逐条失败
     actions = []
     if codearts_result is not None:
         actions.append({"task": CODEARTS_TITLE,
@@ -1759,6 +1807,7 @@ def main():
         log("仍有 %d 项未完成，等待结算（最多 %ds）" % (len(_pending_tasks(final)), SETTLE_WAIT))
         final, waited = wait_settle(final)
 
+    # ⑦ 汇总本次结果，并标出只能人工处理的任务（作品发布、周鸿蒙实践）
     log("---- 回读结果 ----")
     for t in final["tasks"]:
         mark = "已完成" if (t["done"] and t["total"] and t["done"] >= t["total"]) else "未完成"
@@ -1780,6 +1829,7 @@ def main():
         for m in manual:
             log("  - %s：%s" % (m["title"], m["reason"]))
 
+    # ⑧ 落盘 + 推送决策：全部完成保持静默；有未完成项或失败动作才推飞书摘要
     path = save_state(final, actions, before_points)
     log("状态已保存：" + path)
     if not args.dry_run:
