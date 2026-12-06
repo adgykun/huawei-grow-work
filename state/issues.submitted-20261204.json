@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "repo": "agent-best-practices/OpsSwarm",
+      "title": "建议补充快速开始所需的环境与依赖版本说明",
+      "body": "按 README 的快速开始试用时，遇到两点想确认：\n\n1. 运行本项目所需的最低 Node.js / Python 版本是否有明确要求？\n2. 启动前必须设置的环境变量（如模型服务地址、API Key 名称）是否有推荐写法或示例配置？\n\n如果方便，建议在 README 的快速开始部分补一个「前置条件」小节和一份 `.env.example`，这样其他人拉起环境会更顺利。感谢维护。"
+    },
+    {
+      "repo": "Lingxi-HandsOn/PracticeHub",
+      "title": "咨询：提交实践案例时的目录结构与元数据规范",
+      "body": "打算向 PracticeHub 提交一个 AI 云原生的实践案例，想先确认规范，避免目录结构不符被退回：\n\n1. 案例目录是否有约定的层级（例如 `cases/<slug>/README.md`、资源清单目录）？\n2. 案例是否需要 YAML/JSON 元数据文件（标题、难度、预计时长、标签），字段是否有模板？\n3. 是否需要在 PR 中附带截图或验证步骤说明？\n\n如果已有模板，欢迎在 README 或 CONTRIBUTING 中给出链接，我可以按模板整理后提交。"
+    }
+  ]
+}

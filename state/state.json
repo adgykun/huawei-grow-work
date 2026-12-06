@@ -1,0 +1,498 @@
+{
+  "history": [
+    {
+      "ts": "2026-12-03 22:27:21",
+      "points_before": 1220,
+      "points_after": 1220,
+      "actions": [],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "Star一个鸿蒙案例代码仓",
+          "points": 30
+        },
+        {
+          "title": "每周Star一个Agent开发实践中心代码仓",
+          "points": 50
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-03 22:44:45",
+      "points_before": 1220,
+      "points_after": 1220,
+      "actions": [],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "Star一个鸿蒙案例代码仓",
+          "points": 30
+        },
+        {
+          "title": "每周Star一个Agent开发实践中心代码仓",
+          "points": 50
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-03 23:14:21",
+      "points_before": 1300,
+      "points_after": 1300,
+      "actions": [],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-03 23:14:58",
+      "points_before": 1300,
+      "points_after": 1300,
+      "actions": [],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-03 23:22:12",
+      "points_before": 1300,
+      "points_after": 1300,
+      "actions": [],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-03 23:26:42",
+      "points_before": 1300,
+      "points_after": 1300,
+      "actions": [
+        {
+          "task": "gitcode",
+          "result": "need_login"
+        }
+      ],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "每周给Agent开发实践中心代码仓提 Issue",
+          "points": 60
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-04 09:07:10",
+      "points_before": 1360,
+      "points_after": 1410,
+      "actions": [
+        {
+          "task": "每日签到",
+          "result": "clicked"
+        },
+        {
+          "task": "每日浏览一个鸿蒙案例",
+          "result": "browsed"
+        },
+        {
+          "task": "体验AI云原生实践案例",
+          "result": "browsed+clicked"
+        },
+        {
+          "task": "体验 AI DevSpace",
+          "result": "agreed"
+        },
+        {
+          "task": "鸿蒙 Star",
+          "result": {
+            "result": "starred",
+            "repo": "harmony-practice-center/word-check-in",
+            "case": "https://harmonybp.developer.huaweicloud.com/cases/8064f6e996cd42d3b20bb88f8a96ade5"
+          }
+        }
+      ],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "Star一个鸿蒙案例代码仓",
+          "points": 30
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-04 09:10:43",
+      "points_before": 1410,
+      "points_after": 1410,
+      "actions": [
+        {
+          "task": "体验 AI DevSpace",
+          "result": "entered"
+        },
+        {
+          "task": "鸿蒙 Star",
+          "result": {
+            "result": "already",
+            "repo": "harmony-practice-center/word-check-in",
+            "case": "https://harmonybp.developer.huaweicloud.com/cases/8064f6e996cd42d3b20bb88f8a96ade5"
+          }
+        }
+      ],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "Star一个鸿蒙案例代码仓",
+          "points": 30
+        },
+        {
+          "title": "每周实践一次鸿蒙案例",
+          "points": 100
+        },
+        {
+          "title": "给AI云原生开发实践中心提 Issue",
+          "points": 60
+        },
+        {
+          "title": "在开发者作品展览馆中发布作品",
+          "points": 200
+        },
+        {
+          "title": "Star开源项目Grape代码仓",
+          "points": 50
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-05 09:13:03",
+      "points_before": 1880,
+      "points_after": 1930,
+      "actions": [
+        {
+          "task": "码道 CodeArts 每日签到",
+          "result": "already"
+        },
+        {
+          "task": "每日签到",
+          "result": "clicked"
+        },
+        {
+          "task": "每日浏览一个鸿蒙案例",
+          "result": "browsed"
+        },
+        {
+          "task": "体验AI云原生实践案例",
+          "result": "browsed+clicked"
+        },
+        {
+          "task": "体验 AI DevSpace",
+          "result": "entered"
+        },
+        {
+          "task": "鸿蒙 Star",
+          "result": {
+            "result": "starred",
+            "repo": "harmony-practice-center/HarmonyOS-APP-Inspiration-Note",
+            "source": "openapi"
+          }
+        },
+        {
+          "task": "Issue:agent-best-practices/OpsSwarm",
+          "result": "failed:run-code"
+        },
+        {
+          "task": "Issue:Lingxi-HandsOn/PracticeHub",
+          "result": "failed:run-code"
+        }
+      ],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        },
+        {
+          "title": "Star一个鸿蒙案例代码仓",
+          "points": 30
+        }
+      ]
+    },
+    {
+      "ts": "2026-12-05 09:27:55",
+      "points_before": 1990,
+      "points_after": 1990,
+      "actions": [
+        {
+          "task": "码道 CodeArts 每日签到",
+          "result": "already"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "ts": "2026-12-05 09:33:28",
+      "points_before": 1990,
+      "points_after": 1990,
+      "actions": [
+        {
+          "task": "码道 CodeArts 每日签到",
+          "result": "already"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "ts": "2026-12-05 09:42:45",
+      "points_before": 1990,
+      "points_after": 1990,
+      "actions": [
+        {
+          "task": "码道 CodeArts 每日签到",
+          "result": "already"
+        }
+      ],
+      "pending": []
+    },
+    {
+      "ts": "2026-12-06 09:00:15",
+      "points_before": 2040,
+      "points_after": 2070,
+      "actions": [
+        {
+          "task": "码道 CodeArts 每日签到",
+          "result": "already"
+        },
+        {
+          "task": "体验 AI DevSpace",
+          "result": "entered"
+        },
+        {
+          "task": "鸿蒙 Star",
+          "result": {
+            "result": "starred",
+            "repo": "harmony-practice-center/HarmonyOS-APP-drink-record",
+            "source": "openapi"
+          }
+        },
+        {
+          "task": "Issue:agent-best-practices/OpsSwarm",
+          "result": "skipped-duplicate"
+        },
+        {
+          "task": "Issue:Lingxi-HandsOn/PracticeHub",
+          "result": "skipped-duplicate"
+        },
+        {
+          "task": "体验 AI DevSpace(补救)",
+          "result": "entered"
+        },
+        {
+          "task": "体验 AI DevSpace(补救)",
+          "result": "entered"
+        }
+      ],
+      "pending": [
+        {
+          "title": "体验 AI DevSpace",
+          "points": 30
+        }
+      ]
+    }
+  ],
+  "last": {
+    "ts": "2026-12-06 09:00:15",
+    "points_before": 2040,
+    "points_after": 2070,
+    "actions": [
+      {
+        "task": "码道 CodeArts 每日签到",
+        "result": "already"
+      },
+      {
+        "task": "体验 AI DevSpace",
+        "result": "entered"
+      },
+      {
+        "task": "鸿蒙 Star",
+        "result": {
+          "result": "starred",
+          "repo": "harmony-practice-center/HarmonyOS-APP-drink-record",
+          "source": "openapi"
+        }
+      },
+      {
+        "task": "Issue:agent-best-practices/OpsSwarm",
+        "result": "skipped-duplicate"
+      },
+      {
+        "task": "Issue:Lingxi-HandsOn/PracticeHub",
+        "result": "skipped-duplicate"
+      },
+      {
+        "task": "体验 AI DevSpace(补救)",
+        "result": "entered"
+      },
+      {
+        "task": "体验 AI DevSpace(补救)",
+        "result": "entered"
+      }
+    ],
+    "pending": [
+      {
+        "title": "体验 AI DevSpace",
+        "points": 30
+      }
+    ]
+  }
+}

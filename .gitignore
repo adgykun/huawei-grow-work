@@ -1,0 +1,11 @@
+# 运行产物与本地环境
+__pycache__/
+*.pyc
+logs/
+*.bak*.py
+
+# 凭据一律不入库（真实凭据在 ~/.config/hwc-grow/，权限 600）
+.env
+credentials.json
+feishu.json
+trust-cookies.json
