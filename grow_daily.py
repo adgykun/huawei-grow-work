@@ -1447,6 +1447,23 @@ def save_submitted(items):
 STARRED_FILE = os.path.join(STATE_DIR, "starred.json")
 
 
+def _repo_submitted_this_week(repo):
+    """本周（周一 00:00 起）是否已向该仓库提交过 Issue；返回那条记录或 None。"""
+    prefix = (repo or "").split("/")[0]
+    monday = (datetime.now() - timedelta(days=datetime.now().weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    for x in load_submitted():
+        if not (x.get("repo") or "").startswith(prefix):
+            continue
+        try:
+            ts = datetime.strptime(x.get("ts", ""), "%Y-%m-%d %H:%M:%S")
+        except Exception:
+            continue
+        if ts >= monday:
+            return x
+    return None
+
+
 def ensure_issue_drafts(status=None):
     """保证每个「提 Issue」任务都有可提交的草稿：缺就从选题池取一条未被提交过的补入。
 
@@ -1872,6 +1889,14 @@ def main():
                     if task_title and is_done(status, task_title):
                         log(f"Issue {item['repo']} 对应任务本周已完成，跳过（不消耗草稿）")
                         actions.append({"task": f"Issue:{item['repo']}", "result": "skipped-task-done"})
+                        continue
+                    # 本周该仓库已提过一条、任务却仍未计分 → 通常是平台结算慢，重复提只会刷噪音
+                    dup = _repo_submitted_this_week(item["repo"])
+                    if dup:
+                        log("Issue %s 本周已提过（%s），等待平台结算，不重复提交"
+                            % (item["repo"], dup.get("ts", "")))
+                        actions.append({"task": f"Issue:{item['repo']}",
+                                        "result": "skipped-week-pending:" + str(dup.get("url", ""))})
                         continue
                     if any(x.get("repo") == item["repo"] and x.get("title") == item["title"]
                            for x in submitted):
