@@ -81,6 +81,14 @@ GITCODE = "https://gitcode.com/"
 GITCODE_API = "https://api.gitcode.com/api/v5"
 AGENT_ORG_REPOS = "https://gitcode.com/org/agent-best-practices/repos"
 ISSUE_FILE = os.path.join(STATE_DIR, "issues.json")
+ISSUE_POOL_FILE = os.path.join(STATE_DIR, "issue-pool.json")
+MANUAL_REMIND_FILE = os.path.join(STATE_DIR, "manual-remind.json")
+
+# 两个「提 Issue」任务与仓库前缀的对应关系（草稿补给、任务态门控共用同一套映射）
+ISSUE_REPO_TASKS = {
+    "agent-best-practices": "每周给Agent开发实践中心代码仓提 Issue",
+    "Lingxi-HandsOn": "给AI云原生开发实践中心提 Issue",
+}
 
 
 def log(msg):
@@ -294,6 +302,40 @@ def _pending_tasks(status):
     """未完成的任务（done < total）。"""
     tasks = status.get("tasks") or []
     return [t for t in tasks if not (t.get("done") and t.get("total") and t["done"] >= t["total"])]
+
+
+def _is_manual(title):
+    """是否属于 MANUAL_TASKS 里的人工项（不计入失败，也不每天推送）。"""
+    return any(k in (title or "") for k in MANUAL_TASKS)
+
+
+def _auto_pending(status):
+    """未完成但「本可自动完成」的任务——只有它们才触发失败推送。"""
+    return [t for t in _pending_tasks(status) if not _is_manual(t["title"])]
+
+
+def _week_key():
+    y, w, _ = datetime.now().isocalendar()
+    return "%d-W%02d" % (y, w)
+
+
+def should_remind_manual():
+    """人工项每周只提醒一次，避免每天收到「未全部完成」。"""
+    try:
+        last = json.load(open(MANUAL_REMIND_FILE, encoding="utf-8")).get("week")
+    except Exception:
+        last = None
+    wk = _week_key()
+    if last == wk:
+        return False
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(MANUAL_REMIND_FILE, "w", encoding="utf-8") as f:
+            json.dump({"week": wk, "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")},
+                      f, ensure_ascii=False)
+    except Exception:
+        pass
+    return True
 
 
 TRUST_COOKIE_PATH = os.environ.get(
@@ -618,16 +660,34 @@ def build_fail_report(status, actions, before_points, waited=0, retried=0):
         lines.append("（已自动补救 %d 轮）" % retried)
     if waited:
         lines.append("（已等待结算 %ds，仍未补齐）" % waited)
-    if todo:
+    auto_todo = [t for t in todo if not _is_manual(t["title"])]
+    manual_todo = [t for t in todo if _is_manual(t["title"])]
+    if auto_todo:
         lines.append("")
         lines.append("未完成：")
-        for t in todo:
+        for t in auto_todo:
             lines.append("  ⏳ %s +%s" % (t["title"], t["points"]))
+    if manual_todo:
+        lines.append("")
+        lines.append("需人工（不计失败）：")
+        for t in manual_todo:
+            lines.append("  ✋ %s +%s" % (t["title"], t["points"]))
     if bad:
         lines.append("")
         lines.append("失败动作：")
         for a in bad:
             lines.append("  ❌ %s=%s" % (a.get("task"), a.get("result")))
+    return "\n".join(lines)
+
+
+def build_manual_reminder(status, manual_tasks):
+    """人工项的每周提醒文本（可自动项已全部完成时使用）。"""
+    lines = ["【华为云成长中心】" + time.strftime("%m-%d") + " 本周人工项提醒"]
+    lines.append("可自动项已全部完成，剩余为需人工处理的任务：")
+    for t in manual_tasks:
+        lines.append("  ✋ %s +%s" % (t["title"], t["points"]))
+    lines.append("")
+    lines.append("说明：人工项不计入失败判定，每周提醒一次；完成与否不影响自动任务推送。")
     return "\n".join(lines)
 
 
@@ -1387,6 +1447,54 @@ def save_submitted(items):
 STARRED_FILE = os.path.join(STATE_DIR, "starred.json")
 
 
+def ensure_issue_drafts(status=None):
+    """保证每个「提 Issue」任务都有可提交的草稿：缺就从选题池取一条未被提交过的补入。
+
+    2026-12-07 起因：state/issues.json 只剩 OpsSwarm 一条，PracticeHub 草稿在前一天用尽，
+    「给AI云原生开发实践中心提 Issue」因无米下锅而 0/1。改为脚本自动补给后，
+    文案不再依赖人工每天写，选题池里 8 条可轮换约两个月。
+    """
+    try:
+        pool = json.load(open(ISSUE_POOL_FILE, encoding="utf-8")).get("items") or []
+    except FileNotFoundError:
+        log("Issue 草稿池缺失（state/issue-pool.json），本次不补给")
+        return []
+    except Exception as e:
+        log(f"读取 Issue 草稿池失败：{type(e).__name__}")
+        return []
+
+    submitted = load_submitted()
+    used = {(x.get("repo"), x.get("title")) for x in submitted}
+    try:
+        cur = json.load(open(ISSUE_FILE, encoding="utf-8")).get("items") or []
+    except Exception:
+        cur = []
+
+    added = []
+    for prefix, task_title in ISSUE_REPO_TASKS.items():
+        if status and is_done(status, task_title):
+            continue  # 该任务本周已完成，不必再补
+        if any((i.get("repo") or "").startswith(prefix) for i in cur):
+            continue  # 已有草稿
+        pick = next((p for p in pool
+                     if (p.get("repo") or "").startswith(prefix)
+                     and (p.get("repo"), p.get("title")) not in used
+                     and p.get("body")), None)
+        if not pick:
+            log(f"Issue 草稿池：{prefix} 没有可用选题，请补充 state/issue-pool.json")
+            continue
+        cur.append({"repo": pick["repo"], "title": pick["title"], "body": pick["body"]})
+        added.append(pick["title"])
+        log("Issue 草稿补给：%s -> %s" % (pick["repo"], pick["title"][:36]))
+
+    if added:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(ISSUE_FILE, "w", encoding="utf-8") as f:
+            json.dump({"items": cur}, f, ensure_ascii=False, indent=2)
+        log("Issue 草稿补给：本次补入 %d 条" % len(added))
+    return added
+
+
 def load_starred():
     """读取已 Star 仓库记录，返回 {"harmony": [...], "agent": [...]}。
     
@@ -1694,6 +1802,11 @@ def main():
             plan.append("鸿蒙 Star")
         if not is_done(status, "每周Star一个Agent开发实践中心代码仓"):
             plan.append("每周 Star Agent")
+    if args.submit_issues and not args.dry_run:
+        try:
+            ensure_issue_drafts(status)
+        except Exception as e:
+            log("Issue 草稿补给异常：%s" % type(e).__name__)
     issues = load_issues() if args.submit_issues else []
     if args.github_repo and not is_done(status, "Star开源项目Grape代码仓"):
         plan.append(f"GitHub Star: {args.github_repo}")
@@ -1836,13 +1949,18 @@ def main():
         mark_run_done(final)
 
     todo = _pending_tasks(final)
+    auto_todo = _auto_pending(final)
+    manual_todo = [t for t in todo if _is_manual(t["title"])]
     bad = _failed_actions(actions)
     if args.dry_run:
         log("dry-run：跳过飞书推送")
-    elif not todo and not bad:
-        log("任务全部完成，按设置不推送飞书")
-    else:
+    elif auto_todo or bad:
         notify_feishu(build_fail_report(final, actions, before_points, waited, retried))
+    elif manual_todo and should_remind_manual():
+        log("可自动项全部完成；推送本周人工项提醒（每周一次）")
+        notify_feishu(build_manual_reminder(final, manual_todo))
+    else:
+        log("可自动项全部完成（人工项按周提醒，本次不推送）")
     log("=== 结束（动作已完成的积分可能延迟到当日批量结算）===")
     return 0
 
