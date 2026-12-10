@@ -204,9 +204,21 @@ def main():
                     log("✅ 已登录")
                     results["attempts"].append({"try": attempt, "r": "logged_in"})
                     break
-                log("无滑块仍登录页，重载")
-                page.reload(wait_until="domcontentloaded")
-                page.wait_for_timeout(6000)
+                # 无滑块但在登录页：可能是表单重置了，重新填表提交
+                log("无滑块，尝试重新填表提交")
+                try:
+                    page.locator('input[name="userAccount"]').wait_for(state="visible", timeout=8000)
+                    page.locator('input[name="userAccount"]').fill(acct)
+                    page.locator('input[placeholder="密码"]').fill(pwd)
+                    page.wait_for_timeout(500)
+                    page.mouse.click(720, 496)
+                    page.wait_for_timeout(9000)
+                    log("提交后 URL:", page.url[:110])
+                    if "auth" not in page.url or "login" not in page.url:
+                        log("✅ 登录成功")
+                        break
+                except Exception as e:
+                    log("重填:", str(e)[:80])
                 continue
 
             # 抓图元素
@@ -263,20 +275,61 @@ def main():
             human_drag(page, sx, sy, drag_x)
             page.wait_for_timeout(5000)
 
-            ok = ("auth" not in page.url) or ("login" not in page.url)
-            body = page.inner_text("body")
-            if "验证成功" in body or "验证通过" in body:
-                ok = True
+            # 判断滑块是否消失（消失=通过，不管表单是否重置）
+            slider_gone = page.evaluate("""()=>{
+                const bg = document.querySelector('.yidun_bg-img');
+                const box = document.querySelector('.yidun_popup, .yidun_modal, [class*=captcha]');
+                const body = document.body.innerText;
+                return {
+                    hasBg: !!bg,
+                    hasPopup: !!box && box.offsetParent !== null,
+                    hasText: body.includes('向右拖动滑块')
+                };
+            }""")
+            log(f"滑块状态: {json.dumps(slider_gone, ensure_ascii=False)}")
+
+            url_ok = ("auth" not in page.url) or ("login" not in page.url)
+            passed = url_ok or (not slider_gone["hasText"])
+
             results["attempts"].append({"try": attempt, "sol": sol, "drag": round(drag_x, 1),
-                                        "ok": ok, "url": page.url[:90],
-                                        "tail": body[-150:] if not ok else ""})
-            log(f"结果 ok={ok}")
-            if ok:
+                                        "url_ok": url_ok, "slider_state": slider_gone,
+                                        "passed": passed})
+            log(f"结果 passed={passed} (url_ok={url_ok}, 滑块text={slider_gone['hasText']})")
+
+            if passed:
+                # 滑块过了，但表单可能被重置 → 重新填表提交
+                page.wait_for_timeout(2000)
+                if "auth" in page.url and "login" in page.url:
+                    log("滑块已过，表单被重置 → 重新填账号密码")
+                    try:
+                        page.locator('input[name="userAccount"]').wait_for(state="visible", timeout=15000)
+                        page.locator('input[name="userAccount"]').fill(acct)
+                        page.locator('input[placeholder="密码"]').fill(pwd)
+                        page.wait_for_timeout(600)
+                        page.mouse.click(720, 496)
+                        page.wait_for_timeout(12000)
+                        log("二次提交后 URL:", page.url[:110])
+                    except Exception as e:
+                        log("二次填表:", str(e)[:90])
+                # 再判一次
+                if "auth" not in page.url or "login" not in page.url:
+                    log("✅ 登录成功")
+                    break
+                # 可能又弹滑块，继续循环
+                body2 = page.inner_text("body")
+                if "向右拖动滑块" in body2:
+                    log("又弹滑块，继续破")
+                    continue
+                log("仍在登录页但无滑块，可能需验证码")
+                results["need_captcha"] = True
                 break
-            try:
-                page.reload(wait_until="domcontentloaded"); page.wait_for_timeout(6000)
-            except Exception:
-                pass
+            else:
+                # 真失败，刷新换图
+                try:
+                    page.reload(wait_until="domcontentloaded")
+                    page.wait_for_timeout(6000)
+                except Exception:
+                    pass
 
         final = page.url
         results["final_url"] = final
