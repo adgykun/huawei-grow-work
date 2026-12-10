@@ -24,6 +24,8 @@ jobs:
       - name: Run real task in Huawei DevSpace
         env:
           HW_COOKIES_JSON: ${{ secrets.HW_COOKIES_JSON }}
+          HW_ACCOUNT: ${{ secrets.HW_ACCOUNT }}
+          HW_PASSWORD: ${{ secrets.HW_PASSWORD }}
         run: python hw_task.py
 
       - name: Upload result
