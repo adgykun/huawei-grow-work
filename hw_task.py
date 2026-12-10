@@ -156,7 +156,22 @@ def main():
     pat = os.environ.get("GH_PAT", "")
     acct = os.environ.get("HW_ACCOUNT", "")
     pwd = os.environ.get("HW_PASSWORD", "")
-    cookie_list = json.loads(base64.b64decode(raw_b64).decode()) if raw_b64 else []
+    cookie_list = []
+    if raw_b64:
+        # 兼容两种格式：base64 编码的 JSON，或直接是 JSON 明文
+        s = raw_b64.strip()
+        if s.startswith('[') or s.startswith('{'):
+            try:
+                cookie_list = json.loads(s)
+                log(f"cookie 直接 JSON 解析成功")
+            except Exception as e:
+                log("JSON 解析失败:", str(e)[:80])
+        else:
+            try:
+                cookie_list = json.loads(base64.b64decode(s).decode())
+                log(f"cookie base64 解码成功")
+            except Exception as e:
+                log("base64 解码失败:", str(e)[:80])
 
     results = {"attempts": [], "stealth": USE_PATCHRIGHT}
     with sync_playwright() as p:
