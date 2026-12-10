@@ -29,6 +29,9 @@ jobs:
         with:
           name: slider-probe
           path: |
-            slider-probe.json
-            /tmp/slider.png
+            slider-result.json
+            /tmp/bg.jpg
+            /tmp/piece.png
+            /tmp/match-vis.png
+            /tmp/probe2.png
         continue-on-error: true
