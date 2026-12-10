@@ -216,19 +216,28 @@ def main():
         out["container_info"] = {k: insts[0].get(k) for k in ("cores","memory","arch","timeout")}
         log(f"✅ 容器 {cid} {insts[0].get('cores')}C{insts[0].get('memory')}G {insts[0].get('arch')}")
 
-        # ★ 确保 workspace 子域 cookie 已生成（先访问一次）
+        # ★ 确保 workspace 子域 cookie 已生成：访问后立即返回主站
         ws_origin = f"https://5173-{cid}.workspace.developer.huaweicloud.com"
         log(f"访问 {ws_origin} 以生成子域 cookie...")
         try:
             page.goto(ws_origin + "/aishell", wait_until="domcontentloaded", timeout=60000)
             page.wait_for_timeout(8000)
-            log("  已访问, URL:", page.url[:100])
+            log("  子域 cookie 已生成")
         except Exception as e:
             log("  访问失败:", str(e)[:80])
-            # 回主站继续
-            page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
-                      wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(8000)
+
+        # 回主站（在主站页面里建 WS，cookie jar 已含子域 cookie）
+        log("回主站页面...")
+        page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
+                  wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(8000)
+        log("  当前 URL:", page.url[:100])
+
+        # 打印当前 cookie 情况
+        cur_cookies = ctx.cookies()
+        ws_ck = [c for c in cur_cookies if f"5173-{cid}" in c["domain"]]
+        log(f"  workspace 域 cookie: {len(ws_ck)} 项 {[c['name'] for c in ws_ck]}")
+        out["ws_domain_cookies"] = [c["name"] for c in ws_ck]
 
         # 在浏览器内执行 ACP（认证自动带）
         ws_url = f"wss://5173-{cid}.workspace.developer.huaweicloud.com/acp/ws"
@@ -237,20 +246,23 @@ def main():
 
         result = None
         try:
-            log("  在 workspace 页执行 ACP...")
-            result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 150000})
-            log("  evaluate 返回")
+            log("  用 CDP Runtime.evaluate（awaitPromise, 长超时）执行 ACP...")
+            cdp = ctx.new_cdp_session(page)
+            cdp.send("Runtime.enable")
+            expr = f"({EXEC_JS})({json.dumps({'wsUrl': ws_url, 'command': cmd, 'timeoutMs': 150000})})"
+            r = cdp.send("Runtime.evaluate", {
+                "expression": expr,
+                "awaitPromise": True,
+                "returnByValue": True,
+                "timeout": 180000,
+            })
+            log("  CDP evaluate 返回")
+            if r.get("exceptionDetails"):
+                log("  JS 异常:", json.dumps(r["exceptionDetails"], ensure_ascii=False)[:300])
+            result = (r.get("result") or {}).get("value")
+            log(f"  result type: {type(result).__name__}")
         except Exception as e:
-            log("workspace 页执行失败:", str(e)[:150])
-            try:
-                page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
-                          wait_until="domcontentloaded", timeout=60000)
-                page.wait_for_timeout(6000)
-                log("  退回主站页执行...")
-                result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 150000})
-                log("  evaluate 返回(主站)")
-            except Exception as e2:
-                log("主站页执行也失败:", str(e2)[:150])
+            log("CDP evaluate 失败:", str(e)[:200])
 
         if result:
             out["exec"] = {
