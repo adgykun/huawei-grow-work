@@ -2,6 +2,11 @@ name: HW DevSpace Real Task
 
 on:
   workflow_dispatch:
+    inputs:
+      captcha:
+        description: '一次性短信验证码（留空则复用已有 cookie）'
+        required: false
+        default: ''
 
 jobs:
   run:
@@ -17,15 +22,17 @@ jobs:
 
       - name: Install deps
         run: |
-          pip install playwright
+          pip install playwright pynacl
           python -m playwright install chromium
           python -m playwright install-deps chromium
 
-      - name: Run real task in Huawei DevSpace
+      - name: Run login / task
         env:
           HW_COOKIES_JSON: ${{ secrets.HW_COOKIES_JSON }}
           HW_ACCOUNT: ${{ secrets.HW_ACCOUNT }}
           HW_PASSWORD: ${{ secrets.HW_PASSWORD }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          HW_CAPTCHA: ${{ github.event.inputs.captcha }}
         run: python hw_task.py
 
       - name: Upload result
@@ -35,5 +42,5 @@ jobs:
           name: hw-result
           path: |
             hw-result.json
-            /tmp/hw-result.png
+            /tmp/hw-debug.png
         continue-on-error: true
