@@ -498,30 +498,69 @@ def main():
 
             # 建容器跑命令
             try:
-                page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
-                          wait_until="domcontentloaded", timeout=60000)
-                page.wait_for_timeout(14000)
+                log("=== 开始建 AI Shell 会话（容器）===")
+                if "aidevspace" not in page.url:
+                    page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
+                              wait_until="domcontentloaded", timeout=60000)
+                    page.wait_for_timeout(15000)
+                log("当前 URL:", page.url[:110])
+
+                # 找新建会话按钮
                 b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
+                if b.count() == 0:
+                    # 可能右侧面板没展开，先点"新建"
+                    try:
+                        nb = page.locator('button[aria-label="新建"]')
+                        if nb.count() > 0:
+                            nb.first.click(timeout=5000)
+                            page.wait_for_timeout(3000)
+                    except Exception:
+                        pass
+                    b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
+
                 if b.count() > 0:
-                    log("建会话...")
-                    b.first.click(timeout=10000)
-                    page.wait_for_timeout(20000)
+                    log("点击新建会话...")
+                    b.first.click(timeout=15000)
+                    page.wait_for_timeout(25000)
                     results["session_created"] = True
-                    for sel2 in ['textarea', '[contenteditable="true"]']:
-                        loc = page.locator(sel2)
-                        done = False
-                        for i in range(loc.count()):
-                            if loc.nth(i).is_visible():
-                                loc.nth(i).fill("echo HW_OK && uname -m")
-                                page.wait_for_timeout(600)
-                                loc.nth(i).press("Enter")
-                                page.wait_for_timeout(20000)
-                                results["cmd_sent"] = True
-                                done = True
-                                break
-                        if done: break
+                    log("会话已建，URL:", page.url[:110])
+
+                    # 发命令
+                    cmd = "echo HW_ACTIONS_OK && uname -m && head -2 /etc/os-release"
+                    sent = False
+                    for sel in ['textarea', '[contenteditable="true"]']:
+                        loc = page.locator(sel)
+                        n = loc.count()
+                        log(f"  {sel} 找到 {n} 个")
+                        for i in range(n):
+                            try:
+                                if loc.nth(i).is_visible():
+                                    loc.nth(i).fill(cmd)
+                                    page.wait_for_timeout(800)
+                                    loc.nth(i).press("Enter")
+                                    log(f"✅ 已发命令到 {sel}#{i}")
+                                    sent = True
+                                    break
+                            except Exception as e:
+                                log(f"  填写 {sel}#{i} 失败:", str(e)[:60])
+                        if sent:
+                            break
+                    results["cmd_sent"] = sent
+
+                    if sent:
+                        page.wait_for_timeout(28000)
+                        body = page.inner_text("body")
+                        results["has_output"] = "HW_ACTIONS_OK" in body
+                        log(f"页面含命令输出: {results['has_output']}")
+                        results["body_tail"] = body[-600:]
+                else:
+                    log("找不到新建会话按钮")
+                    # dump 现有按钮
+                    btns = page.evaluate("""()=>[...document.querySelectorAll('button')].map(b=>(b.getAttribute('aria-label')||b.innerText||'').slice(0,30)).filter(Boolean).slice(0,30)""")
+                    results["buttons"] = btns
             except Exception as e:
-                results["task_err"] = str(e)[:120]
+                log("建容器异常:", str(e)[:150])
+                results["task_err"] = str(e)[:200]
         else:
             page.screenshot(path="/tmp/slider-fail.png", full_page=True)
 
