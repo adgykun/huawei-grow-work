@@ -22,7 +22,7 @@ jobs:
 
       - name: Install deps
         run: |
-          pip install playwright pynacl
+          pip install playwright pynacl opencv-python-headless numpy pillow
           python -m playwright install chromium
           python -m playwright install-deps chromium
 
