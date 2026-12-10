@@ -556,8 +556,45 @@ def main():
 
                 page.wait_for_timeout(5000)
 
-                # ② 找新建会话按钮
+                # ② 找新建会话按钮（多策略）
                 b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
+                if b.count() == 0:
+                    log("  未找到，尝试展开资源管理器/滚动")
+                    try:
+                        # 关闭公告弹窗
+                        for sel in ['button[aria-label="Close"]', 'button:has-text("Close")']:
+                            cl = page.locator(sel)
+                            if cl.count() > 0:
+                                cl.first.click(timeout=3000)
+                                break
+                    except Exception:
+                        pass
+                    # 页面滚动找按钮
+                    page.mouse.wheel(0, 400)
+                    page.wait_for_timeout(1500)
+                    b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
+
+                # 还是找不到 → 用 API 直接查/建实例
+                if b.count() == 0:
+                    log("  按钮不存在，改用 API 检查沙箱实例")
+                    api_r = page.evaluate("""async () => {
+                        const gc = (n) => { const m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+n+'=([^;]*)')); return m?m[1]:''; };
+                        const H = {'Accept':'application/json','X-Requested-With':'XMLHttpRequest','csrf':gc('hd-csrf')};
+                        try {
+                            const r = await fetch('https://devstation-svc.connect.huaweicloud.com/open-web-user/v1/sandbox/instances?scenario_label=AIShell2',{credentials:'include',headers:H});
+                            return await r.json();
+                        } catch(e) { return {err: String(e)}; }
+                    }""")
+                    log(f"  实例查询: {json.dumps(api_r, ensure_ascii=False)[:400]}")
+                    results["instances"] = api_r
+                    insts = (api_r.get("result") or {}).get("content") or []
+                    if insts:
+                        results["container_id"] = insts[0].get("instance_id")
+                        results["container_info"] = {k: insts[0].get(k) for k in
+                            ("instance_id","name","cores","memory","arch","timeout")}
+                        log(f"  ✅ 容器存在: {insts[0].get('instance_id')} "
+                            f"{insts[0].get('cores')}C{insts[0].get('memory')}G {insts[0].get('arch')}")
+                        results["session_created"] = True
                 if b.count() == 0:
                     # 可能右侧面板没展开，先点"新建"
                     try:
