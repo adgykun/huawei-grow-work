@@ -320,7 +320,55 @@ def main():
                 if "向右拖动滑块" in body2:
                     log("又弹滑块，继续破")
                     continue
-                log("仍在登录页但无滑块，可能需验证码")
+
+                # 检查是否到了短信验证码
+                need_sms = page.evaluate("""()=>{
+                    const body = document.body.innerText;
+                    return {
+                        sms: body.includes('验证码') && (body.includes('身份验证') || body.includes('获取验证码')),
+                        hasInput: !!document.querySelector('input[placeholder*="验证码"], input[placeholder*="短信"]'),
+                        text: body.slice(-300)
+                    };
+                }""")
+                log(f"验证码检测: {json.dumps({k:v for k,v in need_sms.items() if k!='text'}, ensure_ascii=False)}")
+
+                if need_sms["sms"] and need_sms["hasInput"]:
+                    captcha = os.environ.get("HW_CAPTCHA", "").strip()
+                    if not captcha:
+                        log("⚠️ 到了短信验证码环节，但没提供 HW_CAPTCHA")
+                        # 点"获取验证码"让它发出去
+                        try:
+                            btn = page.locator('text=获取验证码').first
+                            if btn.count() > 0:
+                                btn.click(timeout=5000)
+                                log("已点【获取验证码】，请查收短信，然后带 captcha 重新触发")
+                        except Exception as e:
+                            log("点获取验证码失败:", str(e)[:80])
+                        results["need_sms_captcha"] = True
+                        break
+                    else:
+                        log(f"填入验证码 {captcha}")
+                        try:
+                            inp = page.locator('input[placeholder*="验证码"], input[placeholder*="短信"]').first
+                            inp.fill(captcha)
+                            page.wait_for_timeout(600)
+                            # 点验证
+                            vb = page.locator('button:has-text("验证")').last
+                            if vb.count() > 0:
+                                vb.click(timeout=5000)
+                            else:
+                                inp.press("Enter")
+                            log("已提交验证码")
+                            page.wait_for_timeout(12000)
+                            log("验证后 URL:", page.url[:110])
+                        except Exception as e:
+                            log("填验证码失败:", str(e)[:100])
+
+                # 最终判断
+                if "auth" not in page.url or "login" not in page.url:
+                    log("✅ 登录成功")
+                    break
+                log("仍在登录页")
                 results["need_captcha"] = True
                 break
             else:
