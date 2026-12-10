@@ -71,18 +71,24 @@ async ({wsUrl, command, timeoutMs}) => {
                 return;
             }
 
-            // initialize 完成 → session/list（不调 load，避免历史回放污染）
-            if (j.id === r._initId && j.result && !r._listId) {
-                r._listId = send("session/list", {});
+            // initialize 完成 → session/new（新建干净会话，不复用旧的）
+            if (j.id === r._initId && j.result && !r._newId) {
+                r._newId = send("session/new", {
+                    cwd: "/root/workspace", mcpServers: []
+                });
                 return;
             }
 
-            // session/list 完成 → 直接 session/prompt
-            if (j.id === r._listId && j.result) {
-                const ss = j.result.sessions || [];
-                if (!ss.length) { r.err = "no_session"; finish(); return; }
-                r.sessionId = ss[0].sessionId;
-                r.logs.push({dir:"info", d:"sessionId=" + r.sessionId});
+            // session/new 完成 → session/prompt
+            if (j.id === r._newId && (j.result || j.error)) {
+                if (j.error) {
+                    r.err = "new_session_error: " + JSON.stringify(j.error).slice(0, 200);
+                    // 退回复用已有会话
+                    r._listId = send("session/list", {});
+                    return;
+                }
+                r.sessionId = (j.result || {}).sessionId;
+                r.logs.push({dir:"info", d:"new sessionId=" + r.sessionId});
                 r._promptId = send("session/prompt", {
                     sessionId: r.sessionId,
                     prompt: [{type:"text", text: command}]
@@ -112,7 +118,12 @@ async ({wsUrl, command, timeoutMs}) => {
 
             // prompt 结束
             if (j.id === r._promptId && (j.result || j.error)) {
-                r.finishReason = j.result ? (j.result.stopReason || "end") : "error";
+                if (j.error) {
+                    r.finishReason = "error";
+                    r.errDetail = JSON.stringify(j.error).slice(0, 400);
+                } else {
+                    r.finishReason = (j.result || {}).stopReason || "end";
+                }
                 finish();
                 return;
             }
@@ -489,7 +500,7 @@ class HwDevSpace:
                 outs = r["outputs"]
                 log(f"✅ 成功，输出 {len(outs)} 条，toolCall={r.get('toolCall')}")
                 return "\n".join(outs)
-            log(f"失败: err={r.get('err')} outputs={len(r.get('outputs') or [])} finish={r.get('finishReason')}")
+            log(f"失败: err={r.get('err')} detail={r.get('errDetail')} outputs={len(r.get('outputs') or [])} finish={r.get('finishReason')}")
 
         return (last or {}).get("outputs") and "\n".join(last["outputs"]) or ""
 
