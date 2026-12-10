@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       captcha:
-        description: '一次性短信验证码（留空则复用已有 cookie）'
+        description: '一次性短信验证码（可选）'
         required: false
         default: ''
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -22,9 +22,9 @@ jobs:
 
       - name: Install deps
         run: |
-          pip install playwright pynacl opencv-python-headless numpy pillow
-          python -m playwright install chromium
-          python -m playwright install-deps chromium
+          pip install patchright pynacl opencv-python-headless numpy pillow
+          python -m patchright install chromium
+          python -m patchright install-deps chromium || true
 
       - name: Run login / task
         env:
@@ -42,5 +42,6 @@ jobs:
           name: hw-result
           path: |
             hw-result.json
-            /tmp/hw-debug.png
+            /tmp/final.png
+            /tmp/slider-fail.png
         continue-on-error: true
