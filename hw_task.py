@@ -8,7 +8,7 @@
 4. 真实轨迹拖动
 5. 成功则回写 cookie，顺带建容器跑命令
 """
-import os, json, base64, random, urllib.request
+import os, json, base64, random, re, urllib.request
 
 def log(*a): print("[HW]", *a, flush=True)
 
@@ -352,12 +352,41 @@ def main():
                             inp = page.locator('input[placeholder*="验证码"], input[placeholder*="短信"]').first
                             inp.fill(captcha)
                             page.wait_for_timeout(600)
-                            # 点验证
-                            vb = page.locator('button:has-text("验证")').last
-                            if vb.count() > 0:
-                                vb.click(timeout=5000)
-                            else:
+                            # 点验证按钮：文字是"验 证"（带空格），用多种方式找
+                            clicked = False
+                            # 方式1: 按文本正则（容忍空格）
+                            try:
+                                btn = page.get_by_text(re.compile(r'^\s*验\s*证\s*$')).last
+                                if btn.count() > 0:
+                                    btn.click(timeout=6000)
+                                    clicked = True
+                                    log("点击了 验证（正则匹配）")
+                            except Exception as e:
+                                log("正则点击失败:", str(e)[:60])
+                            # 方式2: 遍历所有可见按钮/div
+                            if not clicked:
+                                try:
+                                    r = page.evaluate("""()=>{
+                                        const els=[...document.querySelectorAll('button,div[role=button],a,span')];
+                                        for(const e of els){
+                                            const t=(e.innerText||'').replace(/\\s/g,'');
+                                            if(t==='验证' && e.offsetParent!==null){
+                                                const b=e.getBoundingClientRect();
+                                                if(b.width>20&&b.height>10) return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+                                            }
+                                        }
+                                        return null;
+                                    }""")
+                                    if r:
+                                        page.mouse.click(r['x'], r['y'])
+                                        clicked = True
+                                        log(f"坐标点击验证 ({r['x']},{r['y']})")
+                                except Exception as e:
+                                    log("坐标点击失败:", str(e)[:60])
+                            # 方式3: 回车提交
+                            if not clicked:
                                 inp.press("Enter")
+                                log("回车提交")
                             log("已提交验证码")
                             page.wait_for_timeout(12000)
                             log("验证后 URL:", page.url[:110])
