@@ -141,7 +141,15 @@ def human_drag(page, sx, sy, dist):
 
 
 def main():
-    from playwright.sync_api import sync_playwright
+    # Patchright = Playwright 的 stealth 补丁版，drop-in 替换
+    try:
+        from patchright.sync_api import sync_playwright
+        log("使用 Patchright（stealth 版）")
+        USE_PATCHRIGHT = True
+    except ImportError:
+        from playwright.sync_api import sync_playwright
+        log("WARNING: patchright 未安装，退回普通 playwright")
+        USE_PATCHRIGHT = False
 
     repo = "adgykun/huawei-grow-work"
     raw_b64 = os.environ.get("HW_COOKIES_JSON", "")
@@ -150,19 +158,25 @@ def main():
     pwd = os.environ.get("HW_PASSWORD", "")
     cookie_list = json.loads(base64.b64decode(raw_b64).decode()) if raw_b64 else []
 
-    results = {"attempts": []}
+    results = {"attempts": [], "stealth": USE_PATCHRIGHT}
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, args=[
-            "--no-sandbox", "--disable-blink-features=AutomationControlled", "--disable-dev-shm-usage"])
+        if USE_PATCHRIGHT:
+            # Patchright 用自带的 stealth chromium，不加 --disable-blink-features 等可疑参数
+            browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        else:
+            browser = p.chromium.launch(headless=True, args=[
+                "--no-sandbox", "--disable-blink-features=AutomationControlled", "--disable-dev-shm-usage"])
         ctx = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             viewport={"width": 1440, "height": 900}, locale="zh-CN")
-        ctx.add_init_script("""
-            Object.defineProperty(navigator,'webdriver',{get:()=>undefined});
-            window.chrome={runtime:{}};
-            Object.defineProperty(navigator,'plugins',{get:()=>[1,2,3,4,5]});
-            Object.defineProperty(navigator,'languages',{get:()=>['zh-CN','zh','en']});
-        """)
+        if not USE_PATCHRIGHT:
+            # 仅普通 playwright 才手动注入（patchright 已在源码层修补，别画蛇添足）
+            ctx.add_init_script("""
+                Object.defineProperty(navigator,'webdriver',{get:()=>undefined});
+                window.chrome={runtime:{}};
+                Object.defineProperty(navigator,'plugins',{get:()=>[1,2,3,4,5]});
+                Object.defineProperty(navigator,'languages',{get:()=>['zh-CN','zh','en']});
+            """)
         if cookie_list:
             ctx.add_cookies(cookie_list)
         page = ctx.new_page()
