@@ -16,9 +16,15 @@ def run_acp_command(ws_url, command, timeout=90, cookies=None, extra_headers=Non
     """连 ACP WS，发命令，收结果。返回 (ok, outputs, raw_log)"""
     try:
         from websocket import create_connection
-    except ImportError:
-        log("需要 websocket-client: pip install websocket-client")
-        return False, [], []
+        log("websocket-client 已加载")
+    except ImportError as e:
+        log(f"❌ import websocket 失败: {e}")
+        try:
+            import websockets  # 备选
+            log("有 websockets 库，但本函数用 websocket-client 接口")
+        except ImportError:
+            log("两个库都没有")
+        return False, [], [f"IMPORT_ERROR: {e}"]
 
     headers = []
     if cookies:
