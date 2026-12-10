@@ -472,19 +472,26 @@ def main():
         if results["logged_in"]:
             log("✅ 登录成功，回写 cookie")
             nc = ctx.cookies()
-            keep = {'cbc-sid','hd-csrf','csrf-eco','SessionID','SID','vk','ua','koocdp_sid',
-                    '_fr_ssid','hwid_cas_sid','HuaweiID_CAS_ISCASLOGIN'}
-            sel = []; seen = set()
+            # ★ 保存所有华为相关 cookie（不再用名字白名单，避免漏掉 session）
+            sel = []
+            seen = set()
             for c in nc:
-                if c['name'] not in keep: continue
-                if 'huawei' not in c['domain']: continue
-                k = (c['name'], c['domain'])
-                if k in seen: continue
+                dom = c['domain']
+                if 'huawei' not in dom:
+                    continue
+                k = (c['name'], dom, c.get('path', '/'))
+                if k in seen:
+                    continue
                 seen.add(k)
-                sel.append({"name": c['name'], "value": c['value'], "domain": c['domain'],
-                            "path": c.get('path','/'), "secure": c.get('secure', False),
-                            "httpOnly": c.get('httpOnly', False)})
-            log(f"cookie {len(sel)} 项")
+                sel.append({"name": c['name'], "value": c['value'], "domain": dom,
+                            "path": c.get('path', '/'), "secure": c.get('secure', False),
+                            "httpOnly": c.get('httpOnly', False),
+                            "expires": c.get('expires', -1)})
+            log(f"待回写 cookie {len(sel)} 项（全量）")
+            # 打印关键项确认
+            for c in sel:
+                if c['name'] in ('SessionID', 'SID', 'cbc-sid', 'koocdp_sid'):
+                    log(f"  {c['name']} @ {c['domain']} len={len(c['value'])}")
             if pat and sel:
                 write_secret(pat, repo, "HW_COOKIES_JSON", json.dumps(sel, ensure_ascii=False))
                 results["cookies_written"] = len(sel)
