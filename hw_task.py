@@ -31,41 +31,88 @@ def write_secret(token, repo, name, value):
 
 
 def solve_gap(bg_bytes, piece_bytes):
-    """模板匹配求缺口 x。返回 (x, y, score) 或 None"""
+    """模板匹配求缺口。返回 (dict) 或 None。带多方法投票 + 置信度门槛。"""
     import cv2, numpy as np
     bg = cv2.imdecode(np.frombuffer(bg_bytes, np.uint8), cv2.IMREAD_COLOR)
-    pc = cv2.imdecode(np.frombuffer(piece_bytes, np.uint8), cv2.IMREAD_UNCHANGED)
-    if bg is None or pc is None:
+    pc0 = cv2.imdecode(np.frombuffer(piece_bytes, np.uint8), cv2.IMREAD_UNCHANGED)
+    if bg is None or pc0 is None:
         return None
 
     mask = None
-    if pc.ndim == 3 and pc.shape[2] == 4:
-        alpha = pc[:, :, 3]
-        # 裁掉完全透明的边（只留拼图本体）
+    if pc0.ndim == 3 and pc0.shape[2] == 4:
+        alpha = pc0[:, :, 3]
         ys, xs = np.where(alpha > 20)
         if len(ys) == 0:
             return None
-        y0, y1 = ys.min(), ys.max()
-        x0, x1 = xs.min(), xs.max()
-        pc = pc[y0:y1+1, x0:x1+1]
+        pc = pc0[ys.min():ys.max()+1, xs.min():xs.max()+1]
         mask = pc[:, :, 3]
         pc = pc[:, :, :3]
-        log(f"滑块裁剪后 {pc.shape[1]}x{pc.shape[0]}")
+    else:
+        pc = pc0
 
     if pc.shape[0] > bg.shape[0] or pc.shape[1] > bg.shape[1]:
-        log("滑块比背景大，异常")
         return None
 
-    # TM_CCORR_NORMED + mask 是最稳的
+    votes = {}
+    # 方法1: 彩色 CCORR + mask
     try:
-        res = cv2.matchTemplate(bg, pc, cv2.TM_CCORR_NORMED, mask=mask) if mask is not None \
-              else cv2.matchTemplate(bg, pc, cv2.TM_CCORR_NORMED)
-        _, mx, _, ml = cv2.minMaxLoc(res)
-        return {"x": int(ml[0]), "y": int(ml[1]), "score": round(float(mx), 4),
-                "pw": pc.shape[1], "ph": pc.shape[0]}
+        r = cv2.matchTemplate(bg, pc, cv2.TM_CCORR_NORMED, mask=mask) if mask is not None \
+            else cv2.matchTemplate(bg, pc, cv2.TM_CCORR_NORMED)
+        _, mx, _, ml = cv2.minMaxLoc(r)
+        votes["ccorr"] = {"x": int(ml[0]), "y": int(ml[1]), "score": float(mx)}
     except Exception as e:
-        log("matchTemplate 失败:", str(e)[:80])
+        log("  ccorr 失败:", str(e)[:60])
+
+    # 方法2: 灰度 CCORR + mask
+    try:
+        bg_g = cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY)
+        pc_g = cv2.cvtColor(pc, cv2.COLOR_BGR2GRAY)
+        r = cv2.matchTemplate(bg_g, pc_g, cv2.TM_CCORR_NORMED, mask=mask) if mask is not None \
+            else cv2.matchTemplate(bg_g, pc_g, cv2.TM_CCORR_NORMED)
+        _, mx, _, ml = cv2.minMaxLoc(r)
+        votes["gray"] = {"x": int(ml[0]), "y": int(ml[1]), "score": float(mx)}
+    except Exception as e:
+        log("  gray 失败:", str(e)[:60])
+
+    # 方法3: 灰度 SQDIFF（越小越好，转成 1-val 便于比较）
+    try:
+        r = cv2.matchTemplate(bg_g, pc_g, cv2.TM_SQDIFF_NORMED, mask=mask) if mask is not None \
+            else cv2.matchTemplate(bg_g, pc_g, cv2.TM_SQDIFF_NORMED)
+        mn, _, ml, _ = cv2.minMaxLoc(r)
+        votes["sqdiff"] = {"x": int(ml[0]), "y": int(ml[1]), "score": 1.0 - float(mn)}
+    except Exception as e:
+        log("  sqdiff 失败:", str(e)[:60])
+
+    if not votes:
         return None
+
+    # 投票：x 相近（±12）的方法归为一组，取组内最高分
+    groups = []
+    for name, v in votes.items():
+        placed = False
+        for g in groups:
+            if abs(g["x"] - v["x"]) <= 12:
+                g["members"].append(name)
+                if v["score"] > g["score"]:
+                    g["x"], g["y"], g["score"] = v["x"], v["y"], v["score"]
+                placed = True
+                break
+        if not placed:
+            groups.append({"x": v["x"], "y": v["y"], "score": v["score"], "members": [name]})
+
+    groups.sort(key=lambda g: (-len(g["members"]), -g["score"]))
+    best = groups[0]
+    log(f"  投票结果: {json.dumps(groups, ensure_ascii=False)}")
+
+    # 置信度门槛：至少 2 个方法同意，或单方法分数 > 0.90
+    agree = len(best["members"])
+    if agree < 2 and best["score"] < 0.90:
+        log(f"  置信度不足（同意 {agree}，分数 {best['score']:.3f}）")
+        return None
+
+    return {"x": best["x"], "y": best["y"], "score": round(best["score"], 4),
+            "agree": agree, "members": best["members"],
+            "pw": pc.shape[1], "ph": pc.shape[0]}
 
 
 def human_drag(page, sx, sy, dist):
@@ -123,7 +170,7 @@ def main():
         page.wait_for_timeout(10000)
         log("URL1:", page.url[:110])
 
-        for attempt in range(1, 5):
+        for attempt in range(1, 9):
             log(f"===== 尝试 {attempt} =====")
             if "auth" in page.url and "login" in page.url:
                 try:
