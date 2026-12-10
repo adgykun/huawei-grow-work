@@ -504,8 +504,59 @@ def main():
                               wait_until="domcontentloaded", timeout=60000)
                     page.wait_for_timeout(15000)
                 log("当前 URL:", page.url[:110])
+                page.wait_for_timeout(3000)
 
-                # 找新建会话按钮
+                # ① 处理"立即开通 / 同意协议"弹窗
+                for round_i in range(3):
+                    try:
+                        r = page.evaluate("""()=>{
+                            const body = document.body.innerText;
+                            const btns = [...document.querySelectorAll('button,a,div[role=button]')];
+                            const out = {needOpen:false, needAgree:false, openPos:null, agreePos:null};
+                            for(const e of btns){
+                                const t=(e.innerText||'').replace(/\\s/g,'');
+                                if(e.offsetParent===null) continue;
+                                const b=e.getBoundingClientRect();
+                                if(b.width<20||b.height<10) continue;
+                                if(t==='立即开通' && !out.openPos) out.openPos={x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+                                if(t==='同意' && !out.agreePos) out.agreePos={x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+                            }
+                            out.needOpen = !!out.openPos;
+                            out.needAgree = !!out.agreePos;
+                            out.bodyHas = body.slice(-200);
+                            return out;
+                        }""")
+                        log(f"  弹窗检测 第{round_i+1}轮: needOpen={r['needOpen']} needAgree={r['needAgree']}")
+
+                        # 先勾协议复选框
+                        try:
+                            page.evaluate("""()=>{
+                                document.querySelectorAll('input[type=checkbox]').forEach(c=>{
+                                    if(!c.checked && c.offsetParent!==null) c.click();
+                                });
+                            }""")
+                        except Exception:
+                            pass
+
+                        if r["needAgree"]:
+                            page.mouse.click(r["agreePos"]["x"], r["agreePos"]["y"])
+                            log("  已点【同意】")
+                            page.wait_for_timeout(5000)
+                            continue
+                        if r["needOpen"]:
+                            page.mouse.click(r["openPos"]["x"], r["openPos"]["y"])
+                            log("  已点【立即开通】")
+                            page.wait_for_timeout(8000)
+                            continue
+                        if not r["needOpen"] and not r["needAgree"]:
+                            break
+                    except Exception as e:
+                        log("  弹窗处理异常:", str(e)[:80])
+                        break
+
+                page.wait_for_timeout(5000)
+
+                # ② 找新建会话按钮
                 b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
                 if b.count() == 0:
                     # 可能右侧面板没展开，先点"新建"
