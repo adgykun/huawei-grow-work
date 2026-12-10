@@ -29,6 +29,16 @@ def main():
             viewport={"width":1440,"height":900}, locale="zh-CN")
         ctx.add_cookies(cookies_list)
         page = ctx.new_page()
+
+        # ★ 用 CDP 网络事件抓 WS（不受 iframe 限制）
+        cdp = ctx.new_cdp_session(page)
+        cdp.send("Network.enable")
+        ws_events = []
+        cdp.on("Network.webSocketCreated", lambda e: ws_events.append({"t":"created","url":e.get("url")}))
+        cdp.on("Network.webSocketFrameSent", lambda e: ws_events.append({"t":"sent","d":e.get("response",{}).get("payloadData","")[:2000]}))
+        cdp.on("Network.webSocketFrameReceived", lambda e: ws_events.append({"t":"recv","d":e.get("response",{}).get("payloadData","")[:2000]}))
+        log("CDP WS 监听已注册")
+
         page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
                   wait_until="domcontentloaded", timeout=90000)
         page.wait_for_timeout(15000)
@@ -137,7 +147,49 @@ def main():
 
         page.wait_for_timeout(25000)
 
-        logs = page.evaluate("() => window.__acpLog || []")
+        # 遍历所有 frame 找 WS 日志（AI Shell 在 iframe 里）
+        logs = []
+        try:
+            ft = page.context.new_cdp_session(page)
+            frames = ft.send("Page.getFrameTree")
+            fids = []
+            def walk(n):
+                if n.get("frame", {}).get("id"):
+                    fids.append(n["frame"]["id"])
+                for c in n.get("childFrames", []) or []:
+                    walk(c)
+            walk(frames["frameTree"])
+            log(f"共 {len(fids)} 个 frame")
+            for fid in fids:
+                try:
+                    r = ft.send("Runtime.evaluate", {
+                        "expression": "JSON.stringify(window.__acpLog||[])",
+                        "frameId": fid, "returnByValue": True})
+                    v = r.get("result", {}).get("value")
+                    if v and v != "[]":
+                        arr = json.loads(v)
+                        if arr:
+                            logs.extend(arr)
+                            log(f"  frame {fid[:10]} 有 {len(arr)} 条 WS 日志")
+                except Exception:
+                    pass
+        except Exception as e:
+            log("CDP 遍历失败:", str(e)[:100])
+
+        if not logs:
+            logs = page.evaluate("() => window.__acpLog || []")
+
+        # 用 CDP 抓到的事件补充
+        out["cdp_ws_events"] = len(ws_events)
+        log(f"CDP WS 事件 {len(ws_events)} 条")
+        for e in ws_events[:20]:
+            if e["t"] == "created":
+                log(f"  CDP NEW {e['url']}")
+                out.setdefault("cdp_ws_urls", []).append(e["url"])
+            else:
+                log(f"  CDP {e['t'].upper()} {e['d'][:250]}")
+        out.setdefault("cdp_ws_sample", ws_events[:15])
+
         out["ws_log_count"] = len(logs)
         log(f"\n=== WS 日志 {len(logs)} 条 ===")
         sends, recvs, urls = [], [], []
