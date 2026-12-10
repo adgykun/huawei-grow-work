@@ -65,9 +65,26 @@ def main():
                 page.locator('input[name="userAccount"]').fill(acct)
                 page.locator('input[placeholder="密码"]').fill(pwd)
                 page.wait_for_timeout(800)
-                # 点登录
-                page.locator('button:has-text("登录"), div:has-text("登录")').last.click(timeout=10000)
-                page.wait_for_timeout(8000)
+                # 点登录：精确定位红色登录按钮（class 含 login/submit 或 role=button 且文本恰为"登录"）
+                clicked = False
+                try:
+                    # 精确文本匹配按钮
+                    btns = page.locator('button')
+                    for i in range(btns.count()):
+                        b = btns.nth(i)
+                        if b.is_visible() and b.inner_text().strip() == '登录':
+                            b.click(timeout=5000)
+                            clicked = True
+                            log("点击了 button '登录'")
+                            break
+                except Exception as e:
+                    log("button 点击失败:", str(e)[:80])
+                if not clicked:
+                    # 兜底：坐标点红色按钮
+                    page.mouse.click(720, 496)
+                    log("坐标点击登录 (720,496)")
+                page.wait_for_timeout(10000)
+                log("点登录按钮后 URL:", page.url[:130])
                 log("URL2:", page.url[:130])
 
                 body = page.inner_text("body")
