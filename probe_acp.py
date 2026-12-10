@@ -44,7 +44,54 @@ def main():
         }""")
         insts = (api.get("result") or {}).get("content") or []
         if not insts:
-            log("❌ 没有容器")
+            log("没有容器，尝试创建（通过 UI 点新建会话）")
+            # 先处理协议弹窗
+            for _ in range(3):
+                r = page.evaluate("""()=>{
+                    const btns=[...document.querySelectorAll('button,a,div[role=button]')];
+                    let ag=null;
+                    for(const e of btns){
+                        const t=(e.innerText||'').replace(/\\s/g,'');
+                        if(t==='同意'&&e.offsetParent!==null){
+                            const b=e.getBoundingClientRect();
+                            if(b.width>20&&b.height>10) ag={x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+                        }
+                    }
+                    return ag;
+                }""")
+                if r:
+                    try:
+                        page.evaluate("""()=>{document.querySelectorAll('input[type=checkbox]').forEach(c=>{if(!c.checked&&c.offsetParent!==null)c.click();});}""")
+                    except Exception:
+                        pass
+                    page.mouse.click(r['x'], r['y'])
+                    log("  点了【同意】")
+                    page.wait_for_timeout(5000)
+                else:
+                    break
+
+            # 点新建会话
+            try:
+                b = page.locator('button[aria-label="在此目录新建AI Shell会话"]')
+                if b.count() > 0:
+                    b.first.click(timeout=10000)
+                    log("  已点新建会话，等容器...")
+                    page.wait_for_timeout(30000)
+            except Exception as e:
+                log("  建会话异常:", str(e)[:100])
+
+            # 再查
+            api = page.evaluate("""async () => {
+                const gc = (n) => { const m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+n+'=([^;]*)')); return m?m[1]:''; };
+                const H = {'Accept':'application/json','X-Requested-With':'XMLHttpRequest','csrf':gc('hd-csrf')};
+                const r = await fetch('https://devstation-svc.connect.huaweicloud.com/open-web-user/v1/sandbox/instances?scenario_label=AIShell2',{credentials:'include',headers:H});
+                return await r.json();
+            }""")
+            insts = (api.get("result") or {}).get("content") or []
+            log(f"  第二次查询: {len(insts)} 个容器")
+
+        if not insts:
+            log("❌ 仍然没有容器")
             out["error"] = "no_instance"
             out["api"] = api
             browser.close()
