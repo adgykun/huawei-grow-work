@@ -1,0 +1,30 @@
+name: HW B Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: |
+          pip install patchright pynacl
+          python -m patchright install chromium
+          python -m patchright install-deps chromium || true
+      - name: Probe B
+        env:
+          HW_COOKIES_JSON: ${{ secrets.HW_COOKIES_JSON }}
+        run: python probe_b.py
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b-probe
+          path: b-probe.json
+        continue-on-error: true
