@@ -166,18 +166,24 @@ class HwDevSpace:
             return json.loads(s)
         return json.loads(base64.b64decode(s).decode())
 
-    def _eval(self, expr, arg=None, timeout=180000):
+    def _eval(self, expr, timeout=180000):
         """用 CDP Runtime.evaluate，长超时 + awaitPromise"""
-        params = {"expression": expr, "awaitPromise": True,
-                  "returnByValue": True, "timeout": timeout}
         cdp = self.ctx.new_cdp_session(self.page)
         cdp.send("Runtime.enable")
+        params = {
+            "expression": expr,
+            "awaitPromise": True,
+            "returnByValue": True,
+            "timeout": timeout,
+            "userGesture": True,
+        }
         r = cdp.send("Runtime.evaluate", params)
         if r.get("exceptionDetails"):
-            raise RuntimeError("JS 异常: " + json.dumps(r["exceptionDetails"], ensure_ascii=False)[:300])
+            raise RuntimeError("JS 异常: " + json.dumps(r["exceptionDetails"], ensure_ascii=False)[:400])
         return (r.get("result") or {}).get("value")
 
     def _js_call(self, fn_src, arg, timeout=180000):
+        # 把参数直接序列化进表达式，避免 evaluate 参数传递问题
         expr = f"({fn_src})({json.dumps(arg, ensure_ascii=False)})"
         return self._eval(expr, timeout=timeout)
 
@@ -474,11 +480,16 @@ class HwDevSpace:
                 last = {"err": "no_result", "outputs": []}
                 continue
             last = r
+            # 打印 JS 内部日志帮助诊断
+            logs = r.get("logs") or []
+            log(f"  JS日志 {len(logs)} 条:")
+            for lg in logs[:15]:
+                log(f"    [{lg.get('dir')}] {str(lg.get('d') or lg.get('method') or '')[:150]}")
             if r.get("ok") and r.get("outputs"):
                 outs = r["outputs"]
                 log(f"✅ 成功，输出 {len(outs)} 条，toolCall={r.get('toolCall')}")
                 return "\n".join(outs)
-            log(f"失败: err={r.get('err')} outputs={len(r.get('outputs') or [])}")
+            log(f"失败: err={r.get('err')} outputs={len(r.get('outputs') or [])} finish={r.get('finishReason')}")
 
         return (last or {}).get("outputs") and "\n".join(last["outputs"]) or ""
 
