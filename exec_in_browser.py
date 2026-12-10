@@ -68,17 +68,25 @@ async ({wsUrl, command, timeoutMs}) => {
                 return;
             }
 
-            // session/list 响应 → load + prompt
+            // session/list 响应 → session/load 然后 prompt
             if (j.id === out._listId && j.result) {
                 const ss = (j.result.sessions || []);
                 out.logs.push({dir:"info", d: "sessions=" + ss.length});
-                if (ss.length) {
-                    out.sessionId = ss[0].sessionId;
-                } else {
+                if (!ss.length) {
                     out.err = "no_session";
                     clearTimeout(timer); try{ws.close();}catch(e){}; resolve(out); return;
                 }
-                // 直接 prompt（跳过 load，简化）
+                out.sessionId = ss[0].sessionId;
+                // 先 load 会话（服务端会推 skills/mcp 等初始化事件）
+                out._loadId = send("session/load", {
+                    sessionId: out.sessionId, mcpServers: [], cwd: "/root/workspace"
+                });
+                return;
+            }
+
+            // session/load 完成 → 发 prompt
+            if (j.id === out._loadId && (j.result || j.error)) {
+                out.logs.push({dir:"info", d: "load done: " + JSON.stringify(j.result||j.error).slice(0,150)});
                 out._promptId = send("session/prompt", {
                     sessionId: out.sessionId,
                     prompt: [{type: "text", text: command}]
@@ -227,21 +235,22 @@ def main():
         log(f"\n=== 浏览器内连 {ws_url} 执行命令 ===")
         cmd = "echo ACP_BROWSER_OK && uname -m && head -1 /etc/os-release"
 
-        # 必须在 workspace 域的页面上下文跑才能带 cookie
         result = None
         try:
-            # 尝试在 workspace 页跑
-            result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 90000})
+            log("  在 workspace 页执行 ACP...")
+            result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 150000})
+            log("  evaluate 返回")
         except Exception as e:
-            log("workspace 页执行失败:", str(e)[:120])
-            # 退回主站页
-            page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
-                      wait_until="domcontentloaded", timeout=60000)
-            page.wait_for_timeout(6000)
+            log("workspace 页执行失败:", str(e)[:150])
             try:
-                result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 90000})
+                page.goto("https://devstation.developer.huaweicloud.com/aidevspace",
+                          wait_until="domcontentloaded", timeout=60000)
+                page.wait_for_timeout(6000)
+                log("  退回主站页执行...")
+                result = page.evaluate(EXEC_JS, {"wsUrl": ws_url, "command": cmd, "timeoutMs": 150000})
+                log("  evaluate 返回(主站)")
             except Exception as e2:
-                log("主站页执行也失败:", str(e2)[:120])
+                log("主站页执行也失败:", str(e2)[:150])
 
         if result:
             out["exec"] = {
@@ -250,17 +259,20 @@ def main():
                 "sessionId": result.get("sessionId"),
                 "err": result.get("err"),
                 "log_count": len(result.get("logs") or []),
+                "logs": (result.get("logs") or [])[:40],
             }
-            log(f"\n结果: ok={result.get('ok')}")
-            log(f"输出: {json.dumps(result.get('outputs'), ensure_ascii=False)[:600]}")
-            log(f"错误: {result.get('err')}")
-            # 打印关键日志
-            for lg in (result.get("logs") or [])[:25]:
+            log(f"\n===== 执行结果 =====")
+            log(f"ok={result.get('ok')}")
+            log(f"sessionId={result.get('sessionId')}")
+            log(f"err={result.get('err')}")
+            log(f"outputs={json.dumps(result.get('outputs'), ensure_ascii=False)[:800]}")
+            log(f"--- 日志 {len(result.get('logs') or [])} 条 ---")
+            for lg in (result.get("logs") or []):
                 d = lg.get("d") or ""
-                if lg.get("dir") in ("output","info","error","close"):
-                    log(f"  [{lg.get('dir')}] {d[:250]}")
+                log(f"  [{lg.get('dir')}] {d[:300]}")
         else:
             out["exec"] = {"err": "no_result"}
+            log("❌ result 为 None")
 
         browser.close()
 
