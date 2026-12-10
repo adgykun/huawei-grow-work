@@ -390,6 +390,48 @@ def main():
                             log("已提交验证码")
                             page.wait_for_timeout(12000)
                             log("验证后 URL:", page.url[:110])
+
+                            # ★ 关键：可能弹出"是否信任此浏览器？" → 点【信任】
+                            trust = page.evaluate("""()=>{
+                                const body = document.body.innerText;
+                                return {
+                                    hasTrust: body.includes('是否信任此浏览器') || body.includes('信任此浏览器'),
+                                    bodyTail: body.slice(-400)
+                                };
+                            }""")
+                            log(f"信任弹窗检测: hasTrust={trust['hasTrust']}")
+                            if trust["hasTrust"]:
+                                clicked = False
+                                # 正则匹配"信 任"（容忍空格）
+                                try:
+                                    btn = page.get_by_text(re.compile(r'^\s*信\s*任\s*$')).last
+                                    if btn.count() > 0:
+                                        btn.click(timeout=6000)
+                                        clicked = True
+                                        log("✅ 点击了【信任】（正则）")
+                                except Exception as e:
+                                    log("正则信任失败:", str(e)[:60])
+                                if not clicked:
+                                    try:
+                                        r = page.evaluate("""()=>{
+                                            const els=[...document.querySelectorAll('button,div[role=button],a,span')];
+                                            for(const e of els){
+                                                const t=(e.innerText||'').replace(/\\s/g,'');
+                                                if(t==='信任' && e.offsetParent!==null){
+                                                    const b=e.getBoundingClientRect();
+                                                    if(b.width>20&&b.height>10) return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+                                                }
+                                            }
+                                            return null;
+                                        }""")
+                                        if r:
+                                            page.mouse.click(r['x'], r['y'])
+                                            clicked = True
+                                            log(f"坐标点击信任 ({r['x']},{r['y']})")
+                                    except Exception as e:
+                                        log("坐标信任失败:", str(e)[:60])
+                                page.wait_for_timeout(12000)
+                                log("信任后 URL:", page.url[:110])
                         except Exception as e:
                             log("填验证码失败:", str(e)[:100])
 
