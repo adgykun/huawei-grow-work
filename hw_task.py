@@ -35,12 +35,39 @@ def main():
         page.wait_for_timeout(18000)
         url = page.url
         log("URL:", url[:130])
-        if "auth" in url and "login" in url:
-            results["error"] = "cookie_expired_redirect_login"
-            log("ERROR: cookie 失效跳登录页")
-            browser.close(); return results
 
-        # 页面标题判断进没进
+        # 如果跳到登录页，用账号密码 + cbc-sid（信任设备免验证码）登录
+        if "auth" in url and "login" in url:
+            log("跳登录页，尝试账号密码登录（cbc-sid 免验证码）...")
+            acct = os.environ.get("HW_ACCOUNT", "")
+            pwd = os.environ.get("HW_PASSWORD", "")
+            try:
+                # 等登录表单
+                page.locator('input[name="userAccount"]').wait_for(state="visible", timeout=20000)
+                page.locator('input[name="userAccount"]').fill(acct)
+                page.locator('input[placeholder="密码"]').fill(pwd)
+                page.wait_for_timeout(1000)
+                # 点登录
+                login_btn = page.locator('text=登录').last
+                login_btn.click(timeout=10000)
+                page.wait_for_timeout(20000)
+                log("登录后 URL:", page.url[:130])
+                # 检查是否又要求验证码
+                body = page.inner_text("body")
+                if "验证码" in body and "登录" not in page.url:
+                    log("WARNING: 可能需要验证码")
+            except Exception as e:
+                log("登录失败:", str(e)[:120])
+                results["error"] = "login_failed:" + str(e)[:80]
+                page.screenshot(path="/tmp/hw-login-debug.png")
+                browser.close(); return results
+
+            if "login" in page.url:
+                results["error"] = "still_on_login"
+                log("ERROR: 仍在登录页（可能需验证码）")
+                page.screenshot(path="/tmp/hw-login-debug.png")
+                browser.close(); return results
+
         log("标题:", page.title())
 
         # 抓 ACP WebSocket（注册监听）
